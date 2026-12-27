@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 import { Logo } from '@/components/logo'
 import { WaveDivider } from '@/components/wave-divider'
-import { CATEGORIES } from '@/lib/constants'
+import { DEPARTMENTS, DEPARTMENT_META } from '@/lib/constants'
 import { whatsappLink } from '@/lib/format'
 import { useDB } from '@/lib/store'
 
@@ -13,7 +13,7 @@ export function SiteFooter() {
   const { settings } = useDB()
   const chatLink = whatsappLink(
     settings.whatsapp,
-    'Hi Nabs_ng! I would like to ask about a pair of clogs.',
+    'Hi Nabs_ng! I would like to ask about an order.',
   )
 
   return (
@@ -24,7 +24,7 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
-              Soft foam clogs, easy slides, sweet sandals and cheeky charms — made for Nigerian
+              Clogs, bags, Skechers and socks in colours that look like you — made for Nigerian
               weather, Lagos traffic and long days on your feet.
             </p>
             <p className="mt-3 text-sm font-semibold text-ink">
@@ -33,23 +33,31 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="font-display text-base font-semibold text-ink">Shop</h3>
+            <h3 className="font-display text-base font-semibold text-ink">Departments</h3>
             <ul className="mt-3 space-y-2 text-sm">
-              <li>
-                <Link href="/shop" className="text-ink-soft transition hover:text-pink-600">
-                  All products
-                </Link>
-              </li>
-              {CATEGORIES.map((category) => (
-                <li key={category}>
+              {DEPARTMENTS.map((department) => (
+                <li key={department}>
                   <Link
-                    href={`/shop?category=${encodeURIComponent(category)}`}
+                    href={`/departments/${department}`}
                     className="text-ink-soft transition hover:text-pink-600"
                   >
-                    {category}
+                    {DEPARTMENT_META[department].label}
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/shop" className="text-ink-soft transition hover:text-pink-600">
+                  Shop everything
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop?department=clogs&type=Jibbitz%20charms"
+                  className="text-ink-soft transition hover:text-pink-600"
+                >
+                  Jibbitz charms
+                </Link>
+              </li>
             </ul>
           </div>
 

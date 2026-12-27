@@ -396,7 +396,7 @@ export function CheckoutFlow() {
           <div>
             <h1 className="text-3xl font-bold text-ink">Your bag is empty</h1>
             <p className="mt-2 text-ink-soft">
-              Add a pair (or a few charms) to your bag, then come back here to pay by transfer.
+              Add a clog, bag, pair of Skechers or socks to your bag, then come back here to pay by transfer.
             </p>
           </div>
           <Link href="/shop" className="btn-pink inline-flex h-13 items-center gap-2 px-7 text-sm">

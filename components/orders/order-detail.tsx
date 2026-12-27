@@ -26,7 +26,7 @@ import { toast } from 'sonner'
 import { CopyButton } from '@/components/copy-button'
 import { ReceiptUploader } from '@/components/receipt-uploader'
 import { StatusBadge } from '@/components/status-badge'
-import { STATUS_META } from '@/lib/constants'
+import { DEPARTMENT_META, STATUS_META } from '@/lib/constants'
 import { formatDate, formatNaira, whatsappLink } from '@/lib/format'
 import { grantOrderAccess, hasOrderAccess } from '@/lib/order-access'
 import { isPdfReceipt, type PreparedReceipt } from '@/lib/receipt'
@@ -428,7 +428,8 @@ function OrderView({ order, settings }: { order: Order; settings: Settings }) {
                         {item.name}
                       </Link>
                       <p className="text-xs text-ink-soft">
-                        {item.color} · Size {item.size} · Qty {item.qty}
+                        {item.color} · Size {item.size} ·{' '}
+                        {DEPARTMENT_META[item.department]?.label ?? 'Clogs'} · Qty {item.qty}
                       </p>
                     </div>
                     <p className="shrink-0 text-sm font-bold text-ink">

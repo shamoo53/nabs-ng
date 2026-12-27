@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
+import { defaultVariant, variantStock } from './catalog'
 import type { CartItem, Product } from './types'
 
 const CART_KEY = 'nabs_ng:v1:cart'
@@ -83,16 +84,28 @@ export function addToCart(
   options: { size: string; color: string; qty?: number },
 ): { ok: true } | { ok: false; error: string } {
   const qty = Math.max(1, Math.min(MAX_QTY, Math.floor(options.qty ?? 1)))
-  if (product.stock < 1) return { ok: false, error: `${product.name} is out of stock right now.` }
+  const available = variantStock(product, options.color, options.size)
+  if (available < 1) {
+    return {
+      ok: false,
+      error: `${product.name} in ${options.color}, size ${options.size} is out of stock right now.`,
+    }
+  }
 
   const current = getCartSnapshot()
   const key = cartLineKey(product.id, options.size, options.color)
   const existing = current.items.find((item) => item.key === key)
 
   if (existing) {
-    const nextQty = Math.min(MAX_QTY, product.stock, existing.qty + qty)
+    const nextQty = Math.min(MAX_QTY, available, existing.qty + qty)
     if (nextQty === existing.qty) {
-      return { ok: false, error: `You already have the maximum available quantity of ${product.name} in your cart.` }
+      return {
+        ok: false,
+        error:
+          existing.qty >= available
+            ? `Only ${available} of ${product.name} in ${options.color}, size ${options.size} left, and they are already in your bag.`
+            : `You already have the maximum available quantity of ${product.name} in your cart.`,
+      }
     }
     setItems(
       current.items.map((item) => (item.key === key ? { ...item, qty: nextQty, price: product.price } : item)),
@@ -109,10 +122,22 @@ export function addToCart(
     price: product.price,
     size: options.size,
     color: options.color,
-    qty: Math.min(qty, product.stock),
+    qty: Math.min(qty, available),
   }
   setItems([...current.items, item])
   return { ok: true }
+}
+
+/** One-tap add using the best in-stock variant (used by quick-add, bundles and upsells). */
+export function addDefaultToCart(
+  product: Product,
+  preferredColor?: string,
+): { ok: true; variant: { color: string; size: string } } | { ok: false; error: string } {
+  const variant = defaultVariant(product, preferredColor)
+  if (!variant) return { ok: false, error: `${product.name} is out of stock right now.` }
+  const result = addToCart(product, { size: variant.size, color: variant.color, qty: 1 })
+  if (!result.ok) return result
+  return { ok: true, variant: { color: variant.color, size: variant.size } }
 }
 
 export function updateQty(key: string, qty: number) {

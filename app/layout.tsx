@@ -27,26 +27,27 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Nabs_ng — Comfy clogs, slides & charms delivered across Nigeria',
+    default: 'Nabs_ng — Clogs, bags, Skechers & socks delivered across Nigeria',
     template: '%s · Nabs_ng',
   },
   description:
-    'Shop Nabs_ng clogs, slides, sandals, kids clogs and Jibbitz-style charms. Pay by bank transfer, upload your receipt, and we confirm your order before dispatch. Nationwide delivery across Nigeria.',
+    'Shop Nabs_ng clogs, bags, Skechers sneakers, socks and Jibbitz-style charms, plus discounted bundles. Pay by bank transfer, upload your receipt, and we confirm your order before dispatch. Nationwide delivery across Nigeria.',
   applicationName: 'Nabs_ng',
   generator: 'v0.app',
   keywords: [
     'Nabs_ng',
     'clogs Nigeria',
-    'slides Lagos',
-    'foam sandals Nigeria',
+    'bags Nigeria',
+    'Skechers Nigeria',
+    'socks Nigeria',
     'shoe charms',
     'Jibbitz Nigeria',
     'comfy clogs',
   ],
   openGraph: {
-    title: 'Nabs_ng — Comfy clogs, slides & charms',
+    title: 'Nabs_ng — Clogs, bags, Skechers & socks',
     description:
-      'Soft foam clogs, slides, sandals and charms in colours that look like you. Pay by transfer, upload your receipt, we confirm before dispatch.',
+      'Four departments, one pink shop: clogs, bags, Skechers and socks in colours that look like you. Pay by transfer, upload your receipt, we confirm before dispatch.',
     siteName: 'Nabs_ng',
     locale: 'en_NG',
     type: 'website',
@@ -61,8 +62,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nabs_ng — Comfy clogs, slides & charms',
-    description: 'Soft foam clogs, slides, sandals and charms. Delivered across Nigeria.',
+    title: 'Nabs_ng — Clogs, bags, Skechers & socks',
+    description: 'Clogs, bags, Skechers and socks in white and pink. Delivered across Nigeria.',
     images: ['/images/hero-clog.png'],
   },
   icons: {
@@ -76,7 +77,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   colorScheme: 'light',
-  themeColor: '#ff4f9a',
+  themeColor: '#d61f72',
 }
 
 export default function RootLayout({
