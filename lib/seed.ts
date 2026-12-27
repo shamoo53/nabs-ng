@@ -16,6 +16,13 @@ import type {
 
 const DAY = 86400000
 
+/**
+ * Start of today (UTC). Deriving seed timestamps from a day-aligned base keeps
+ * them identical on the server and the client, so the product sort order used
+ * during hydration matches the server-rendered HTML instead of shifting.
+ */
+const SEED_NOW = Math.floor(Date.now() / DAY) * DAY
+
 interface SeedProductInput {
   id: string
   name: string
@@ -74,7 +81,7 @@ function seedProduct(input: SeedProductInput): Product {
     bundle_items: input.bundleItems ?? [],
     stock: variants.reduce((sum, variant) => sum + variant.stock, 0),
     attributes: input.attributes ?? {},
-    created_at: new Date(Date.now() - input.daysAgo * DAY).toISOString(),
+    created_at: new Date(SEED_NOW - input.daysAgo * DAY).toISOString(),
   }
 }
 
