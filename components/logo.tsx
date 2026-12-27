@@ -10,7 +10,7 @@ export function LogoMark({ className }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="40" height="40" rx="13" fill="#ff4f9a" />
+      <rect width="40" height="40" rx="13" fill="#d61f72" />
       <rect x="4" y="4" width="32" height="32" rx="10" fill="none" stroke="#ff9ec7" strokeWidth="1.5" />
       <circle cx="13" cy="14" r="3" fill="#fff0f6" />
       <circle cx="20" cy="12.5" r="3" fill="#fff0f6" />

@@ -28,6 +28,7 @@ import { toast } from 'sonner'
 import { CopyButton } from '@/components/copy-button'
 import { Modal } from '@/components/modal'
 import { StatusBadge } from '@/components/status-badge'
+import { DEPARTMENT_META } from '@/lib/constants'
 import { formatDate, formatNaira, timeAgo } from '@/lib/format'
 import { isPdfReceipt } from '@/lib/receipt'
 import { rejectSchema, type RejectFormValues } from '@/lib/schemas'
@@ -270,7 +271,9 @@ export function AdminOrderReview({ code }: { code: string }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink">{item.name}</p>
                     <p className="text-xs text-ink-soft">
-                      {item.color} · Size {item.size} · {item.qty} × {formatNaira(item.price)}
+                      {item.color} · Size {item.size} ·{' '}
+                      {DEPARTMENT_META[item.department]?.label ?? 'Clogs'} · {item.qty} ×{' '}
+                      {formatNaira(item.price)}
                     </p>
                   </div>
                   <p className="shrink-0 text-sm font-bold text-ink">
@@ -445,7 +448,8 @@ export function AdminOrderReview({ code }: { code: string }) {
               <div className="flex justify-between gap-3">
                 <dt className="text-ink-soft">Items</dt>
                 <dd className="font-bold text-ink">
-                  {order.items.reduce((sum, item) => sum + item.qty, 0)} pairs/charms
+                  {order.items.reduce((sum, item) => sum + item.qty, 0)}{' '}
+                  {order.items.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">

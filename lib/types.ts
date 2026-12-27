@@ -1,17 +1,46 @@
-export type Category = 'Classic Clogs' | 'Slides' | 'Sandals' | 'Kids' | 'Jibbitz'
+export type Department = 'clogs' | 'bags' | 'skechers' | 'socks'
+
+export type Brand = 'Crocs' | 'Skechers'
+
+export type Gender = 'women' | 'men' | 'unisex' | 'kids'
+
+export interface ProductVariant {
+  id: string
+  color: string
+  size: string
+  stock: number
+}
+
+export interface BundleItem {
+  productId: string
+  qty: number
+}
+
+/** Department-specific filter facets, e.g. clogs.style, bags.capacity. */
+export type ProductAttributes = Record<string, string>
 
 export interface Product {
   id: string
   name: string
   slug: string
-  category: Category
+  department: Department
+  subcategory: string
+  brand: Brand
+  gender: Gender
   price: number
+  compare_at_price: number | null
   colors: string[]
   sizes: string[]
+  variants: ProductVariant[]
   images: string[]
   description: string
-  stock: number
   featured: boolean
+  is_bundle: boolean
+  bundle_items: BundleItem[]
+  /** Sum of every variant's stock, kept in sync whenever stock changes. */
+  stock: number
+  attributes: ProductAttributes
+  created_at: string
 }
 
 export interface OrderItem {
@@ -25,6 +54,9 @@ export interface OrderItem {
   size: string
   color: string
   qty: number
+  department: Department
+  subcategory?: string
+  brand?: Brand
 }
 
 export type OrderStatus = 'pending' | 'paid' | 'rejected'

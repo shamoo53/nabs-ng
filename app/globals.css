@@ -35,18 +35,19 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Nabs_ng palette: white + pink only, plus soft neutrals */
+  /* Nabs_ng palette: white + pink only, plus soft neutrals.
+     Pink 500/600/700 are tuned so white text on pink meets 4.5:1. */
   --color-pink-50: #fff0f6;
   --color-pink-100: #ffe0ee;
   --color-pink-200: #ffc9e1;
   --color-pink-300: #ff9ec7;
-  --color-pink-400: #ff77ae;
-  --color-pink-500: #ff4f9a;
-  --color-pink-600: #e6337f;
-  --color-pink-700: #b81e61;
+  --color-pink-400: #ef6aa6;
+  --color-pink-500: #d61f72;
+  --color-pink-600: #b81e61;
+  --color-pink-700: #96164f;
   --color-cream: #fff7fb;
   --color-ink: #2a1220;
-  --color-ink-soft: #8a6a7a;
+  --color-ink-soft: #7d5d6d;
   --color-line: #ffd3e5;
 
   /* Status colours — only ever used on the small status badges */
@@ -149,7 +150,7 @@
   --card-foreground: #2a1220;
   --popover: #ffffff;
   --popover-foreground: #2a1220;
-  --primary: #ff4f9a;
+  --primary: #d61f72;
   --primary-foreground: #ffffff;
   --secondary: #fff0f6;
   --secondary-foreground: #2a1220;
@@ -160,20 +161,20 @@
   --destructive: #c2264b;
   --border: #ffd3e5;
   --input: #f5bcd6;
-  --ring: #ff4f9a;
-  --chart-1: #ff4f9a;
+  --ring: #d61f72;
+  --chart-1: #d61f72;
   --chart-2: #ff9ec7;
   --chart-3: #ffc9e1;
-  --chart-4: #e6337f;
+  --chart-4: #b81e61;
   --chart-5: #ffe0ee;
   --sidebar: #fff7fb;
   --sidebar-foreground: #2a1220;
-  --sidebar-primary: #ff4f9a;
+  --sidebar-primary: #d61f72;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #ffe0ee;
   --sidebar-accent-foreground: #2a1220;
   --sidebar-border: #ffd3e5;
-  --sidebar-ring: #ff4f9a;
+  --sidebar-ring: #d61f72;
 }
 
 @layer base {
@@ -326,6 +327,60 @@
   .sticker {
     border: 2px solid #ffffff;
     box-shadow: 0 6px 0 -1px var(--color-pink-200), 0 14px 20px -16px rgba(230, 51, 127, 0.8);
+  }
+
+  /* Department personalities ------------------------------------------------ */
+
+  /* Clogs: bubbly hole pattern */
+  .pattern-holes {
+    background-image: radial-gradient(circle, var(--color-pink-200) 0 6px, transparent 7px),
+      radial-gradient(circle, var(--color-pink-100) 0 4px, transparent 5px);
+    background-size: 46px 46px, 46px 46px;
+    background-position: 0 0, 23px 23px;
+  }
+
+  /* Bags: soft blush gradient with rounded pouch shapes */
+  .pattern-pouch {
+    background-color: var(--color-cream);
+    background-image: radial-gradient(
+        ellipse 140px 96px at 10% 16%,
+        rgba(255, 158, 199, 0.28) 0 58%,
+        transparent 60%
+      ),
+      radial-gradient(ellipse 180px 120px at 92% 86%, rgba(255, 201, 225, 0.55) 0 58%, transparent 60%),
+      linear-gradient(155deg, #ffffff 0%, #fff0f6 48%, #ffe0ee 100%);
+    background-size: 360px 280px, 460px 340px, 100% 100%;
+  }
+
+  /* Skechers: sporty diagonal cuts and speed lines */
+  .pattern-speed {
+    background-color: #ffffff;
+    background-image: repeating-linear-gradient(
+        115deg,
+        transparent 0 44px,
+        rgba(230, 51, 127, 0.1) 44px 52px,
+        transparent 52px 96px
+      ),
+      linear-gradient(135deg, transparent 0 62%, rgba(230, 51, 127, 0.07) 62% 76%, transparent 76%);
+  }
+
+  /* Socks: playful stripes and polka dots */
+  .pattern-stripes {
+    background-image: radial-gradient(circle, #ffffff 0 3px, transparent 4px),
+      repeating-linear-gradient(90deg, #ffffff 0 24px, var(--color-pink-100) 24px 48px);
+    background-size: 24px 24px, 100% 100%;
+  }
+
+  .pouch-shape {
+    border-radius: 2.75rem 2.75rem 2.75rem 1rem;
+  }
+
+  .diag-bottom {
+    clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%);
+  }
+
+  .diag-top {
+    clip-path: polygon(0 14%, 100% 0, 100% 100%, 0 100%);
   }
 
   .marquee-mask {

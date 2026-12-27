@@ -6,8 +6,8 @@ import { WaveDivider } from '@/components/wave-divider'
 const STEPS = [
   {
     icon: ShoppingBag,
-    title: 'Pick your pair',
-    text: 'Choose your clog, slide or sandal, then pick your colour and size. Add charms if you are feeling extra.',
+    title: 'Pick your pieces',
+    text: 'Choose from clogs, bags, Skechers and socks, then pick your colour and size. Add charms if you are feeling extra.',
   },
   {
     icon: Banknote,

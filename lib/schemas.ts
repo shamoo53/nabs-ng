@@ -74,34 +74,6 @@ export const loginSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginSchema>
 
-const CATEGORY_VALUES = ['Classic Clogs', 'Slides', 'Sandals', 'Kids', 'Jibbitz'] as const
-
-export const productSchema = z.object({
-  name: z.string().trim().min(2, 'Give the product a name').max(60, 'Keep the name under 60 characters'),
-  category: z.enum(CATEGORY_VALUES, { error: 'Choose a category' }),
-  price: z
-    .string()
-    .trim()
-    .min(1, 'Enter a price')
-    .refine((v) => Number.isFinite(Number(v)) && Number(v) >= 500, 'Minimum price is ₦500'),
-  stock: z
-    .string()
-    .trim()
-    .min(1, 'Enter the stock count')
-    .refine((v) => /^\d+$/.test(v), 'Stock must be a whole number'),
-  description: z
-    .string()
-    .trim()
-    .min(20, 'Write at least 20 characters so customers know what they are buying')
-    .max(700, 'Keep the description under 700 characters'),
-  sizes: z.array(z.string()).min(1, 'Pick at least one size'),
-  colors: z.array(z.string()).min(1, 'Pick at least one colour'),
-  images: z.array(z.string()).min(1, 'Add at least one product image'),
-  featured: z.boolean(),
-})
-
-export type ProductFormValues = z.infer<typeof productSchema>
-
 export const settingsSchema = z.object({
   bank_name: z.string().trim().min(2, 'Enter the bank name').max(50, 'Keep the bank name under 50 characters'),
   account_number: z

@@ -1,18 +1,22 @@
 'use client'
 
-import { ArrowUpRight, ClipboardList, Search, X } from 'lucide-react'
+import { ArrowUpRight, ClipboardList, Download, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/status-badge'
+import { csvStamp, downloadCsv } from '@/lib/csv'
+import { DEPARTMENTS, DEPARTMENT_META } from '@/lib/constants'
 import { formatDate, formatNaira } from '@/lib/format'
 import { useDB } from '@/lib/store'
-import type { OrderStatus } from '@/lib/types'
+import type { Department, OrderStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 type StatusFilter = 'all' | OrderStatus
 type DateFilter = 'all' | 'today' | '7d' | '30d'
+type DepartmentFilter = 'all' | Department
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -32,6 +36,10 @@ function isStatusFilter(value: string | null): value is StatusFilter {
   return value === 'all' || value === 'pending' || value === 'paid' || value === 'rejected'
 }
 
+function departmentLabel(department: Department | undefined) {
+  return department ? DEPARTMENT_META[department]?.label ?? 'Clogs' : 'Clogs'
+}
+
 export function OrdersAdmin() {
   const { orders } = useDB()
   const router = useRouter()
@@ -40,6 +48,7 @@ export function OrdersAdmin() {
 
   const [status, setStatus] = useState<StatusFilter>(isStatusFilter(statusParam) ? statusParam : 'all')
   const [dateFilter, setDateFilter] = useState<DateFilter>('all')
+  const [department, setDepartment] = useState<DepartmentFilter>('all')
   const [query, setQuery] = useState('')
 
   useEffect(() => {
@@ -70,6 +79,9 @@ export function OrdersAdmin() {
     return orders
       .filter((order) => {
         if (status !== 'all' && order.status !== status) return false
+        if (department !== 'all' && !order.items.some((item) => item.department === department)) {
+          return false
+        }
         if (dateFilter !== 'all') {
           const created = new Date(order.created_at).getTime()
           if (dateFilter === 'today' && created < dayStart.getTime()) return false
@@ -84,7 +96,13 @@ export function OrdersAdmin() {
             order.phone,
             order.city,
             order.state,
-            ...order.items.map((item) => item.name),
+            ...order.items.flatMap((item) => [
+              item.name,
+              item.color,
+              item.size,
+              item.subcategory ?? '',
+              departmentLabel(item.department),
+            ]),
           ]
             .join(' ')
             .toLowerCase()
@@ -93,26 +111,94 @@ export function OrdersAdmin() {
         return true
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [orders, status, dateFilter, query])
+  }, [orders, status, department, dateFilter, query])
 
-  const hasFilters = status !== 'all' || dateFilter !== 'all' || query.trim().length > 0
+  const hasFilters =
+    status !== 'all' || dateFilter !== 'all' || department !== 'all' || query.trim().length > 0
 
   const clearFilters = () => {
     setStatus('all')
     setDateFilter('all')
+    setDepartment('all')
     setQuery('')
     router.replace('/admin/orders', { scroll: false })
+  }
+
+  const exportCsv = () => {
+    const rows: (string | number | null)[][] = [
+      [
+        'order_code',
+        'created_at',
+        'status',
+        'customer_name',
+        'phone',
+        'email',
+        'address',
+        'city',
+        'state',
+        'note',
+        'departments',
+        'item_count',
+        'items',
+        'subtotal_ngn',
+        'delivery_fee_ngn',
+        'total_ngn',
+        'receipt_name',
+      ],
+      ...filtered.map((order) => {
+        const departments = Array.from(
+          new Set(order.items.map((item) => departmentLabel(item.department))),
+        )
+        return [
+          order.order_code,
+          order.created_at,
+          order.status,
+          order.customer_name,
+          order.phone,
+          order.email,
+          order.address,
+          order.city,
+          order.state,
+          order.note,
+          departments.join(' / '),
+          order.items.reduce((sum, item) => sum + item.qty, 0),
+          order.items
+            .map(
+              (item) =>
+                `${item.qty} x ${item.name} [${departmentLabel(item.department)} · ${item.color} · size ${item.size}] @ ${item.price}`,
+            )
+            .join(' | '),
+          order.subtotal,
+          order.delivery_fee,
+          order.total,
+          order.receipt_name,
+        ]
+      }),
+    ]
+    downloadCsv(`nabs-orders-${csvStamp()}.csv`, rows)
+    toast.success(`Exported ${filtered.length} orders to CSV`)
   }
 
   return (
     <div className="rounded-4xl border-[3px] border-pink-100 bg-white p-5 shadow-[inset_0_2px_0_#fff,0_10px_0_-2px_#ffe0ee] md:p-6">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-display text-2xl font-semibold text-ink">All orders</h2>
-          <p className="text-sm text-ink-soft">
-            Search by code, customer, phone or item. Pending orders open straight into the review
-            screen.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display text-2xl font-semibold text-ink">All orders</h2>
+            <p className="text-sm text-ink-soft">
+              Search by code, customer, phone, item or department. Pending orders open straight into
+              the review screen.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={filtered.length === 0}
+            className="btn-candy inline-flex h-11 shrink-0 items-center gap-2 px-4 text-sm"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Export orders CSV
+          </button>
         </div>
 
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -150,7 +236,7 @@ export function OrdersAdmin() {
             })}
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="relative">
               <label htmlFor="orders-search" className="sr-only">
                 Search orders
@@ -165,8 +251,26 @@ export function OrdersAdmin() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Code, name, phone, item…"
-                className="field-input h-11 w-full pl-10 pr-4 text-sm sm:w-64"
+                className="field-input h-11 w-full pl-10 pr-4 text-sm sm:w-60"
               />
+            </div>
+            <div>
+              <label htmlFor="orders-department" className="sr-only">
+                Filter by department
+              </label>
+              <select
+                id="orders-department"
+                value={department}
+                onChange={(event) => setDepartment(event.target.value as DepartmentFilter)}
+                className="field-input h-11 w-full px-3 text-sm font-semibold text-ink sm:w-44"
+              >
+                <option value="all">All departments</option>
+                {DEPARTMENTS.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {DEPARTMENT_META[entry].label}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label htmlFor="orders-date" className="sr-only">
@@ -176,7 +280,7 @@ export function OrdersAdmin() {
                 id="orders-date"
                 value={dateFilter}
                 onChange={(event) => setDateFilter(event.target.value as DateFilter)}
-                className="field-input h-11 w-full px-3 text-sm font-semibold text-ink sm:w-44"
+                className="field-input h-11 w-full px-3 text-sm font-semibold text-ink sm:w-40"
               >
                 {DATE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -191,6 +295,9 @@ export function OrdersAdmin() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-pink-200 pt-3">
           <p className="text-sm font-semibold text-ink" aria-live="polite">
             {filtered.length} {filtered.length === 1 ? 'order' : 'orders'}
+            {department !== 'all' ? (
+              <span className="text-ink-soft"> · includes {DEPARTMENT_META[department].label}</span>
+            ) : null}
           </p>
           {hasFilters ? (
             <button
@@ -214,7 +321,7 @@ export function OrdersAdmin() {
           <p className="max-w-sm text-sm text-ink-soft">
             {orders.length === 0
               ? 'Orders will appear here as soon as a customer completes checkout.'
-              : 'Try a different status, a wider date range or a shorter search.'}
+              : 'Try a different status, department, date range or a shorter search.'}
           </p>
           {hasFilters ? (
             <button type="button" onClick={clearFilters} className="btn-pink h-10 px-5 text-sm">
@@ -226,13 +333,13 @@ export function OrdersAdmin() {
         <>
           <div className="mt-6 hidden overflow-hidden rounded-3xl border-2 border-pink-100 md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[820px] text-left text-sm">
                 <caption className="sr-only">Orders, newest first</caption>
                 <thead className="bg-cream text-[11px] uppercase tracking-wider text-ink-soft">
                   <tr>
                     <th scope="col" className="px-3 py-3 font-bold">Order</th>
                     <th scope="col" className="px-3 py-3 font-bold">Customer</th>
-                    <th scope="col" className="px-3 py-3 font-bold">Items</th>
+                    <th scope="col" className="px-3 py-3 font-bold">Items · size · colour · department</th>
                     <th scope="col" className="px-3 py-3 font-bold">Total</th>
                     <th scope="col" className="px-3 py-3 font-bold">Status</th>
                     <th scope="col" className="px-3 py-3 text-right font-bold">Action</th>
@@ -240,8 +347,8 @@ export function OrdersAdmin() {
                 </thead>
                 <tbody>
                   {filtered.map((order) => (
-                    <tr key={order.id} className="border-t-2 border-pink-100 transition hover:bg-pink-50/60">
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                    <tr key={order.id} className="border-t-2 border-pink-100 align-top transition hover:bg-pink-50/60">
+                      <td className="whitespace-nowrap px-3 py-3.5 align-top">
                         <Link
                           href={`/admin/orders/${order.order_code}`}
                           className="font-display text-base font-semibold text-ink transition hover:text-pink-600"
@@ -252,22 +359,33 @@ export function OrdersAdmin() {
                           {formatDate(order.created_at).replace(', ', ' · ')}
                         </p>
                       </td>
-                      <td className="px-3 py-3.5 align-middle">
+                      <td className="px-3 py-3.5 align-top">
                         <p className="font-semibold text-ink">{order.customer_name}</p>
                         <p className="text-xs text-ink-soft">{order.phone}</p>
                       </td>
-                      <td className="px-3 py-3.5 align-middle">
-                        <p className="max-w-[170px] truncate text-ink-soft">
-                          {order.items.map((item) => `${item.qty}× ${item.name}`).join(', ')}
-                        </p>
+                      <td className="px-3 py-3.5 align-top">
+                        <ul className="max-w-[280px] space-y-1">
+                          {order.items.map((item) => (
+                            <li key={item.id} className="text-xs leading-snug text-ink-soft">
+                              <span className="font-bold text-ink">
+                                {item.qty}× {item.name}
+                              </span>
+                              <br />
+                              {item.color} · Size {item.size} ·{' '}
+                              <span className="font-semibold text-pink-700">
+                                {departmentLabel(item.department)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 align-middle font-bold text-ink">
+                      <td className="whitespace-nowrap px-3 py-3.5 align-top font-bold text-ink">
                         {formatNaira(order.total)}
                       </td>
-                      <td className="px-3 py-3.5 align-middle">
+                      <td className="px-3 py-3.5 align-top">
                         <StatusBadge status={order.status} />
                       </td>
-                      <td className="px-3 py-3.5 text-right align-middle">
+                      <td className="px-3 py-3.5 text-right align-top">
                         <Link
                           href={`/admin/orders/${order.order_code}`}
                           className={cn(
@@ -302,9 +420,20 @@ export function OrdersAdmin() {
                 <p className="text-xs text-ink-soft">
                   {order.phone} · {order.city}, {order.state}
                 </p>
-                <p className="mt-1 truncate text-sm text-ink-soft">
-                  {order.items.map((item) => `${item.qty}× ${item.name}`).join(', ')}
-                </p>
+                <ul className="mt-2 space-y-1 rounded-2xl border-2 border-pink-100 bg-white p-2.5">
+                  {order.items.map((item) => (
+                    <li key={item.id} className="text-xs leading-snug text-ink-soft">
+                      <span className="font-bold text-ink">
+                        {item.qty}× {item.name}
+                      </span>
+                      <br />
+                      {item.color} · Size {item.size} ·{' '}
+                      <span className="font-semibold text-pink-700">
+                        {departmentLabel(item.department)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
                 <div className="mt-3 flex items-center justify-between gap-3 border-t-2 border-dashed border-pink-200 pt-3">
                   <p className="font-display text-lg font-bold text-ink">{formatNaira(order.total)}</p>
                   <Link

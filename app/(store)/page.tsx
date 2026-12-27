@@ -1,7 +1,13 @@
 import { BestSellers } from '@/components/home/best-sellers'
-import { Collections } from '@/components/home/collections'
+import { BrandsRow } from '@/components/home/brands-row'
+import { BuildYourSet } from '@/components/home/build-your-set'
+import { DepartmentGrid } from '@/components/home/department-grid'
 import { Hero } from '@/components/home/hero'
 import { HowItWorks } from '@/components/home/how-it-works'
+import { InstagramGallery } from '@/components/home/instagram-gallery'
+import { NewThisWeek } from '@/components/home/new-this-week'
+import { Newsletter } from '@/components/home/newsletter'
+import { Testimonials } from '@/components/home/testimonials'
 import { WhatsappBand } from '@/components/home/whatsapp-band'
 import { Marquee } from '@/components/marquee'
 
@@ -14,10 +20,16 @@ export default function HomePage() {
           <Marquee />
         </div>
       </div>
-      <Collections />
+      <DepartmentGrid />
+      <BuildYourSet />
+      <NewThisWeek />
       <BestSellers />
+      <BrandsRow />
       <HowItWorks />
+      <Testimonials />
       <WhatsappBand />
+      <InstagramGallery />
+      <Newsletter />
     </>
   )
 }

@@ -1,10 +1,13 @@
 'use client'
 
 import { Dialog } from '@base-ui/react/dialog'
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
+import { ArrowRight, Minus, Plus, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
+import { toast } from 'sonner'
 
 import {
+  addDefaultToCart,
   cartCount,
   cartSubtotal,
   closeCart,
@@ -13,9 +16,11 @@ import {
   updateQty,
   useCart,
 } from '@/lib/cart'
+import { findUpsellBag, findUpsellSocks, isCharmsProduct, variantStock } from '@/lib/catalog'
 import { colorHex } from '@/lib/constants'
 import { formatNaira } from '@/lib/format'
 import { useDB } from '@/lib/store'
+import type { Product } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 function QtyButton({
@@ -42,12 +47,70 @@ function QtyButton({
   )
 }
 
+interface Upsell {
+  key: 'socks' | 'bag'
+  product: Product
+  question: string
+  hint: string
+  action: string
+}
+
 export function CartDrawer() {
   const { items, open } = useCart()
   const db = useDB()
+  const reduce = useReducedMotion()
   const count = cartCount(items)
   const subtotal = cartSubtotal(items)
   const deliveryFee = db.settings.delivery_fee
+
+  const cartProducts = items
+    .map((item) => db.products.find((product) => product.id === item.productId))
+    .filter((product): product is Product => Boolean(product))
+  const hasFootwear = cartProducts.some(
+    (product) =>
+      (product.department === 'clogs' && !isCharmsProduct(product)) ||
+      product.department === 'skechers',
+  )
+  const hasSocks = cartProducts.some((product) => product.department === 'socks')
+  const hasBag = cartProducts.some((product) => product.department === 'bags')
+
+  const upsells: Upsell[] = []
+  if (items.length > 0 && hasFootwear && !hasSocks) {
+    const socks = findUpsellSocks(db.products)
+    if (socks) {
+      upsells.push({
+        key: 'socks',
+        product: socks,
+        question: `Add socks for ${formatNaira(socks.price)}?`,
+        hint: 'Soft socks complete the fit and stop clog rub.',
+        action: 'Add socks',
+      })
+    }
+  }
+  if (items.length > 0 && !hasBag) {
+    const bag = findUpsellBag(db.products)
+    if (bag) {
+      upsells.push({
+        key: 'bag',
+        product: bag,
+        question: `Add a bag for ${formatNaira(bag.price)}?`,
+        hint: 'A matching rubbery carry-all for the same colour story.',
+        action: 'Add bag',
+      })
+    }
+  }
+
+  const addUpsell = (upsell: Upsell) => {
+    const result = addDefaultToCart(upsell.product)
+    if (!result.ok) {
+      toast.error('Could not add to bag', { description: result.error })
+      return
+    }
+    toast.success(`${upsell.product.name} added`, {
+      description: `${result.variant.color} · ${result.variant.size === 'One size' ? 'One size' : `Size ${result.variant.size}`}`,
+      duration: 2400,
+    })
+  }
 
   return (
     <Dialog.Root
@@ -91,7 +154,7 @@ export function CartDrawer() {
               <div>
                 <p className="font-display text-2xl font-semibold text-ink">Your bag is empty</p>
                 <p className="mt-1 text-sm text-ink-soft">
-                  Clogs, slides and charms are waiting. Pick a colour you love and come back.
+                  Clogs, bags, Skechers and socks are waiting. Pick a colour you love and come back.
                 </p>
               </div>
               <Link
@@ -106,7 +169,13 @@ export function CartDrawer() {
           ) : (
             <>
               <ul className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-                {items.map((item) => (
+                {items.map((item) => {
+                  const product = db.products.find((entry) => entry.id === item.productId)
+                  const available = product
+                    ? variantStock(product, item.color, item.size)
+                    : 10
+                  const qtyCap = Math.max(1, Math.min(10, available || 1))
+                  return (
                   <li
                     key={item.key}
                     className="flex gap-3 rounded-3xl border-2 border-pink-100 bg-white p-3 shadow-[inset_0_2px_0_#fff,0_4px_0_-1px_#ffe0ee]"
@@ -167,7 +236,7 @@ export function CartDrawer() {
                           <QtyButton
                             label={`Increase quantity of ${item.name}`}
                             onClick={() => updateQty(item.key, item.qty + 1)}
-                            disabled={item.qty >= 10}
+                            disabled={item.qty >= qtyCap}
                           >
                             <Plus className="size-3.5" strokeWidth={3} aria-hidden="true" />
                           </QtyButton>
@@ -178,8 +247,64 @@ export function CartDrawer() {
                       </div>
                     </div>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
+
+              <AnimatePresence initial={false}>
+                {upsells.length > 0 ? (
+                  <motion.div
+                    key="upsells"
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    transition={{ duration: reduce ? 0.12 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden border-t-2 border-dashed border-pink-200 bg-white"
+                  >
+                    <div className="space-y-2.5 px-5 py-3.5">
+                      {upsells.map((upsell) => (
+                        <motion.div
+                          key={upsell.key}
+                          layout
+                          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
+                          transition={
+                            reduce
+                              ? { duration: 0.1 }
+                              : { type: 'spring', stiffness: 380, damping: 26 }
+                          }
+                          className="flex items-center gap-3 rounded-2xl border-2 border-pink-200 bg-pink-50 p-2.5"
+                        >
+                          <img
+                            src={upsell.product.images[0]}
+                            alt=""
+                            className="size-12 shrink-0 rounded-xl border-2 border-white bg-white object-cover"
+                            loading="lazy"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-pink-600">
+                              <Sparkles className="size-3" aria-hidden="true" />
+                              Good pairing
+                            </p>
+                            <p className="truncate text-sm font-bold text-ink">{upsell.question}</p>
+                            <p className="truncate text-[11px] text-ink-soft">{upsell.hint}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addUpsell(upsell)}
+                            aria-label={`${upsell.action}: ${upsell.product.name}`}
+                            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-pink-500 px-3 text-xs font-bold text-white shadow-[0_3px_0_#b81e61] transition hover:bg-pink-600 active:translate-y-0.5"
+                          >
+                            <Plus className="size-3.5" strokeWidth={3} aria-hidden="true" />
+                            {upsell.action}
+                          </button>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
 
               <footer className="border-t-2 border-pink-100 bg-cream px-5 py-5">
                 <dl className="space-y-1.5 text-sm">

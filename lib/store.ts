@@ -2,8 +2,17 @@
 
 import { useSyncExternalStore } from 'react'
 
+import {
+  buildVariants,
+  bundleStock,
+  defaultAttributes,
+  findVariant,
+  firstAvailableVariant,
+  productStock,
+} from './catalog'
 import { DEMO_ADMIN } from './constants'
 import { phonesMatch, slugify } from './format'
+import { upgradeOrders, upgradeProducts } from './migrate'
 import { buildSeedOrders, DEFAULT_SETTINGS, SEED_PRODUCTS } from './seed'
 import type {
   AuditAction,
@@ -28,6 +37,7 @@ import type {
  */
 
 const PREFIX = 'nabs_ng:v1:'
+const SCHEMA_VERSION = 2
 const K = {
   products: `${PREFIX}products`,
   orders: `${PREFIX}orders`,
@@ -35,6 +45,7 @@ const K = {
   customers: `${PREFIX}customers`,
   session: `${PREFIX}session`,
   seeded: `${PREFIX}seeded`,
+  schema: `${PREFIX}schema`,
 } as const
 
 type DBKey = 'products' | 'orders' | 'settings' | 'customers' | 'session'
@@ -84,6 +95,7 @@ function seedStorage(): DB {
   writeKey('session', db.session)
   try {
     window.localStorage.setItem(K.seeded, new Date().toISOString())
+    window.localStorage.setItem(K.schema, String(SCHEMA_VERSION))
   } catch {
     // ignore
   }
@@ -96,9 +108,33 @@ function readFromStorage(): DB {
   } catch {
     return { ...SERVER_SNAPSHOT }
   }
+
+  let schemaVersion = 1
+  try {
+    schemaVersion = Number(window.localStorage.getItem(K.schema) ?? '1')
+  } catch {
+    schemaVersion = 1
+  }
+
+  const storedProducts = readJSON<Product[]>(K.products, [])
+  // One-time upgrade from the old category-based catalogue. Existing products
+  // are migrated (never dropped) and the new department seeds are merged in.
+  const products = upgradeProducts(storedProducts, SEED_PRODUCTS, schemaVersion < SCHEMA_VERSION)
+  const orders = upgradeOrders(readJSON<Order[]>(K.orders, []), products)
+
+  if (schemaVersion < SCHEMA_VERSION) {
+    writeKey('products', products)
+    writeKey('orders', orders)
+    try {
+      window.localStorage.setItem(K.schema, String(SCHEMA_VERSION))
+    } catch {
+      // ignore
+    }
+  }
+
   return {
-    products: readJSON<Product[]>(K.products, SEED_PRODUCTS),
-    orders: readJSON<Order[]>(K.orders, []),
+    products,
+    orders,
     settings: { ...DEFAULT_SETTINGS, ...readJSON<Partial<Settings>>(K.settings, {}) },
     customers: readJSON<Customer[]>(K.customers, []),
     session: readJSON<Session | null>(K.session, null),
@@ -160,8 +196,76 @@ function auditEntry(actor: string, action: AuditAction, note?: string): AuditEnt
 
 export type ProductInput = Omit<Product, 'id'> & { id?: string }
 
+/**
+ * Variants are the single source of truth for stock. Bundles derive their
+ * stock from their components and always sell as a single one-size variant.
+ */
+function normalizeProductInput(
+  input: ProductInput,
+  products: Product[],
+  existing?: Product,
+): ProductInput {
+  const base = {
+    ...input,
+    attributes:
+      input.attributes && Object.keys(input.attributes).length
+        ? { ...defaultAttributes(input.department, input.subcategory), ...input.attributes }
+        : defaultAttributes(input.department, input.subcategory),
+    created_at: input.created_at || existing?.created_at || nowIso(),
+    compare_at_price: input.compare_at_price && input.compare_at_price > input.price ? input.compare_at_price : null,
+  }
+
+  if (input.is_bundle) {
+    const bundleItems = (input.bundle_items ?? []).filter(
+      (item) => item.productId && item.productId !== input.id && item.qty > 0,
+    )
+    const stock = bundleStock(bundleItems, products, input.id)
+    const variants = [
+      { id: 'var_multicolor-one-size', color: 'Multicolor', size: 'One size', stock },
+    ]
+    return {
+      ...base,
+      is_bundle: true,
+      bundle_items: bundleItems,
+      colors: ['Multicolor'],
+      sizes: ['One size'],
+      variants,
+      stock,
+    }
+  }
+
+  const colors = input.colors.length ? input.colors : ['Rose Pink']
+  const sizes = input.sizes.length ? input.sizes : ['One size']
+  const provided = (input.variants ?? []).filter(
+    (variant) => colors.includes(variant.color) && sizes.includes(variant.size),
+  )
+  const fallback = buildVariants(colors, sizes, Math.max(0, input.stock ?? 0))
+  const variants = fallback.map((variant) => {
+    const match = provided.find(
+      (entry) => entry.color === variant.color && entry.size === variant.size,
+    )
+    return {
+      id: variant.id,
+      color: variant.color,
+      size: variant.size,
+      stock: Math.max(0, Math.floor(match?.stock ?? 0)),
+    }
+  })
+  const stock = variants.reduce((sum, variant) => sum + variant.stock, 0)
+  return {
+    ...base,
+    is_bundle: false,
+    bundle_items: [],
+    colors,
+    sizes,
+    variants,
+    stock,
+  }
+}
+
 export function saveProduct(input: ProductInput): Product {
   const db = getDBSnapshot()
+  const existing = input.id ? db.products.find((p) => p.id === input.id) : undefined
   const baseSlug = slugify(input.slug || input.name) || 'nabs-product'
   const otherSlugs = db.products.filter((p) => p.id !== input.id).map((p) => p.slug)
   let slug = baseSlug
@@ -170,11 +274,12 @@ export function saveProduct(input: ProductInput): Product {
     slug = `${baseSlug}-${n++}`
   }
 
+  const normalized = normalizeProductInput({ ...input, slug }, db.products, existing)
+
   if (input.id) {
-    const existing = db.products.find((p) => p.id === input.id)
     const updated: Product = {
       ...(existing ?? ({} as Product)),
-      ...input,
+      ...normalized,
       id: input.id,
       slug,
     }
@@ -185,7 +290,7 @@ export function saveProduct(input: ProductInput): Product {
     return updated
   }
 
-  const created: Product = { ...input, id: makeId('prd'), slug }
+  const created: Product = { ...normalized, id: makeId('prd'), slug }
   commit({ ...db, products: [created, ...db.products] }, ['products'])
   return created
 }
@@ -241,14 +346,19 @@ export function createOrder(payload: CheckoutPayload): CreateOrderResult {
     const product = db.products.find((p) => p.id === cartItem.productId)
     if (!product) return { ok: false, error: `${cartItem.name} is no longer available. Remove it from your cart.` }
     const qty = Math.floor(cartItem.qty)
-    if (qty < 1 || qty > 10) return { ok: false, error: `Choose between 1 and 10 pairs of ${product.name}.` }
+    if (qty < 1 || qty > 10) return { ok: false, error: `Choose between 1 and 10 of ${product.name}.` }
     if (!product.sizes.includes(cartItem.size) || !product.colors.includes(cartItem.color)) {
       return { ok: false, error: `The selected size or colour for ${product.name} is no longer available.` }
     }
-    if (product.stock < qty) {
+    const variant = findVariant(product, cartItem.color, cartItem.size)
+    const available = variant ? variant.stock : productStock(product)
+    if (available < qty) {
       return {
         ok: false,
-        error: `Only ${product.stock} left of ${product.name}. Adjust your quantity and try again.`,
+        error:
+          available < 1
+            ? `${product.name} in ${cartItem.color}, size ${cartItem.size} just sold out. Pick another option.`
+            : `Only ${available} left of ${product.name} in ${cartItem.color}, size ${cartItem.size}. Adjust your quantity and try again.`,
       }
     }
     items.push({
@@ -262,6 +372,9 @@ export function createOrder(payload: CheckoutPayload): CreateOrderResult {
       size: cartItem.size,
       color: cartItem.color,
       qty,
+      department: product.department,
+      subcategory: product.subcategory,
+      brand: product.brand,
     })
   }
 
@@ -307,17 +420,59 @@ export function findOrder(orders: Order[], code: string) {
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
 
+function deductVariantStock(product: Product, color: string, size: string, qty: number): Product {
+  const match = findVariant(product, color, size)
+  const variants = match
+    ? product.variants.map((variant) =>
+        variant.id === match.id
+          ? { ...variant, stock: Math.max(0, variant.stock - qty) }
+          : variant,
+      )
+    : product.variants
+  const stock = variants.reduce((sum, variant) => sum + variant.stock, 0)
+  return { ...product, variants, stock: product.is_bundle ? product.stock : stock }
+}
+
 export function approveOrder(code: string, adminName: string): ActionResult {
   const db = getDBSnapshot()
   const order = findOrder(db.orders, code)
   if (!order) return { ok: false, error: 'Order not found.' }
   if (order.status !== 'pending') return { ok: false, error: 'This order is no longer awaiting review.' }
 
+  const stockMap = new Map(db.products.map((product) => [product.id, product]))
+  const componentDeductions: { productId: string; qty: number }[] = []
+
+  for (const item of order.items) {
+    const product = stockMap.get(item.product_id)
+    if (!product) continue
+    stockMap.set(product.id, deductVariantStock(product, item.color, item.size, item.qty))
+    if (product.is_bundle) {
+      for (const component of product.bundle_items ?? []) {
+        componentDeductions.push({ productId: component.productId, qty: component.qty * item.qty })
+      }
+    }
+  }
+
+  for (const deduction of componentDeductions) {
+    const component = stockMap.get(deduction.productId)
+    if (!component) continue
+    const variant = firstAvailableVariant(component) ?? component.variants[0]
+    if (!variant) continue
+    stockMap.set(
+      component.id,
+      deductVariantStock(component, variant.color, variant.size, deduction.qty),
+    )
+  }
+
   const products = db.products.map((product) => {
-    const ordered = order.items
-      .filter((item) => item.product_id === product.id)
-      .reduce((sum, item) => sum + item.qty, 0)
-    return ordered ? { ...product, stock: Math.max(0, product.stock - ordered) } : product
+    const next = stockMap.get(product.id) ?? product
+    if (!next.is_bundle) return next
+    const cap = bundleStock(next.bundle_items ?? [], Array.from(stockMap.values()), next.id)
+    const variants = next.variants.map((variant) => ({
+      ...variant,
+      stock: Math.min(variant.stock, cap),
+    }))
+    return { ...next, variants, stock: variants.reduce((sum, variant) => sum + variant.stock, 0) }
   })
 
   const updated: Order = {
@@ -396,6 +551,7 @@ export function updateSettings(next: Settings) {
 export function resetDemoData() {
   try {
     ;(Object.keys(K) as (keyof typeof K)[]).forEach((key) => window.localStorage.removeItem(K[key]))
+    window.localStorage.removeItem(`${PREFIX}cart`)
   } catch {
     // ignore
   }

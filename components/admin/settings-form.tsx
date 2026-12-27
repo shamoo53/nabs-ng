@@ -55,7 +55,7 @@ export function SettingsForm() {
   const previewFee = Number(preview.delivery_fee)
   const previewLink = whatsappLink(
     preview.whatsapp || settings.whatsapp,
-    'Hi Nabs_ng! I would like to ask about a pair of clogs.',
+    'Hi Nabs_ng! I would like to ask about my order.',
   )
 
   const onSubmit = (values: SettingsFormValues) => {

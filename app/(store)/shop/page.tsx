@@ -4,9 +4,9 @@ import { Suspense } from 'react'
 import { ShopContent } from '@/components/shop/shop-content'
 
 export const metadata: Metadata = {
-  title: 'Shop all clogs, slides, sandals & charms',
+  title: 'Shop clogs, bags, Skechers & socks',
   description:
-    'Browse every Nabs_ng product: classic clogs, platform clogs, pillow slides, sport slides, double strap sandals, kids clogs and charm packs. Filter by collection or search a colour.',
+    'Browse every Nabs_ng product: clogs, bags, Skechers sneakers, socks, Jibbitz charms and bundled sets. Filter by department, size, colour, price and department-specific styles.',
 }
 
 export default function ShopPage() {
